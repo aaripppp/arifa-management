@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\MarketplacePlatform;
 use App\Models\Advertisement;
 use App\Models\Sale;
 use App\SaleStatus;
@@ -26,16 +27,20 @@ class DashboardAnalyticsService
      *     active_advertisement_performance: ?array<string, mixed>
      * }
      */
-    public function build(string $startDate, string $endDate): array
+    public function build(string $startDate, string $endDate, ?MarketplacePlatform $platform = null): array
     {
-        $summary = $this->salesSummary($startDate, $endDate);
-        $cashReceived = $this->cashReceived($startDate, $endDate);
-        $advertisingCost = $this->advertisingCost($startDate, $endDate);
-        $activeAdvertisement = Advertisement::query()->running()->first();
+        $summary = $this->salesSummary($startDate, $endDate, $platform);
+        $cashReceived = $this->cashReceived($startDate, $endDate, $platform);
+        $advertisingCost = $this->advertisingCost($startDate, $endDate, $platform);
+        $activeAdvertisements = Advertisement::query()
+            ->running()
+            ->when($platform !== null, fn ($query) => $query->where('platform', $platform->value))
+            ->get();
+        $activePerformances = app(AdvertisingPerformanceCalculator::class)
+            ->forAdvertisements($activeAdvertisements, SaleStatus::Paid->value);
+        $activeAdvertisement = $activeAdvertisements->first();
         $activePerformance = $activeAdvertisement
-            ? app(AdvertisingPerformanceCalculator::class)
-                ->forAdvertisements(collect([$activeAdvertisement]), SaleStatus::Paid->value)
-                ->get($activeAdvertisement->id)
+            ? $activePerformances->get($activeAdvertisement->id)
             : null;
 
         return [
@@ -46,9 +51,10 @@ class DashboardAnalyticsService
                 (string) $summary['sales_summary']['estimated_profit'],
                 $advertisingCost,
             ),
-            'chart' => $this->salesChart($startDate, $endDate),
+            'chart' => $this->salesChart($startDate, $endDate, $platform),
             'status_summary' => $summary['status_summary'],
             'recent_sales' => Sale::query()
+                ->when($platform !== null, fn ($query) => $query->where('platform', $platform->value))
                 ->whereDate('order_date', '>=', $startDate)
                 ->whereDate('order_date', '<=', $endDate)
                 ->orderByDesc('order_date')
@@ -57,6 +63,8 @@ class DashboardAnalyticsService
                 ->get(),
             'active_advertisement' => $activeAdvertisement,
             'active_advertisement_performance' => $activePerformance,
+            'active_advertisements' => $activeAdvertisements,
+            'active_advertisement_performances' => $activePerformances,
         ];
     }
 
@@ -66,9 +74,10 @@ class DashboardAnalyticsService
      *     status_summary: array<string, int>
      * }
      */
-    private function salesSummary(string $startDate, string $endDate): array
+    private function salesSummary(string $startDate, string $endDate, ?MarketplacePlatform $platform): array
     {
         $row = Sale::query()
+            ->when($platform !== null, fn ($query) => $query->where('platform', $platform->value))
             ->whereDate('order_date', '>=', $startDate)
             ->whereDate('order_date', '<=', $endDate)
             ->selectRaw(
@@ -106,9 +115,10 @@ class DashboardAnalyticsService
         ];
     }
 
-    private function cashReceived(string $startDate, string $endDate): string
+    private function cashReceived(string $startDate, string $endDate, ?MarketplacePlatform $platform): string
     {
         $amount = Sale::query()
+            ->when($platform !== null, fn ($query) => $query->where('platform', $platform->value))
             ->where('status', SaleStatus::Paid)
             ->whereDate('funds_received_date', '>=', $startDate)
             ->whereDate('funds_received_date', '<=', $endDate)
@@ -117,9 +127,10 @@ class DashboardAnalyticsService
         return $this->normalizeDecimal((string) $amount);
     }
 
-    private function advertisingCost(string $startDate, string $endDate): string
+    private function advertisingCost(string $startDate, string $endDate, ?MarketplacePlatform $platform): string
     {
         return $this->normalizeDecimal((string) Advertisement::query()
+            ->when($platform !== null, fn ($query) => $query->where('platform', $platform->value))
             ->whereDate('start_date', '>=', $startDate)
             ->whereDate('start_date', '<=', $endDate)
             ->sum('cost'));
@@ -128,7 +139,7 @@ class DashboardAnalyticsService
     /**
      * @return array{granularity: string, points: array<int, array<string, int|string>>, has_data: bool}
      */
-    private function salesChart(string $startDate, string $endDate): array
+    private function salesChart(string $startDate, string $endDate, ?MarketplacePlatform $platform): array
     {
         $start = CarbonImmutable::parse($startDate, 'Asia/Jakarta');
         $end = CarbonImmutable::parse($endDate, 'Asia/Jakarta');
@@ -139,6 +150,7 @@ class DashboardAnalyticsService
 
         $rows = Sale::query()
             ->excludeCancelled()
+            ->when($platform !== null, fn ($query) => $query->where('platform', $platform->value))
             ->whereDate('order_date', '>=', $startDate)
             ->whereDate('order_date', '<=', $endDate)
             ->selectRaw("$periodExpression AS period")

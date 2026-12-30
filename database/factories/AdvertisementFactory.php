@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\MarketplacePlatform;
 use App\Models\Advertisement;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -18,6 +19,7 @@ class AdvertisementFactory extends Factory
     public function definition(): array
     {
         return [
+            'platform' => MarketplacePlatform::Shopee->value,
             'name' => fake()->optional()->company(),
             'start_date' => fake()->dateTimeBetween('-30 days', 'today')->format('Y-m-d'),
             'end_date' => null,

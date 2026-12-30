@@ -1,5 +1,5 @@
 <div>
-    <x-ui.page-heading title="Penjualan" description="Kelola pesanan dan status penjualan Arifa Collection.">
+    <x-ui.page-heading :title="'Penjualan '.$platformLabel" description="Kelola pesanan dan status penjualan Arifa Collection.">
         <div class="flex flex-col gap-2 sm:flex-row">
             <x-ui.button type="button" variant="secondary" wire:click="exportPdf" wire:loading.attr="disabled" wire:target="exportPdf">
                 <x-ui.icon name="file-text" class="h-4 w-4" />

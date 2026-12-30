@@ -59,13 +59,19 @@
         'month' => 'Penjualan Bulanan',
     ];
     $totalIncomingOrders = max($salesSummary['incoming_orders'], 1);
-    $activeAdvertisement = $analytics['active_advertisement'];
-    $activePerformance = $analytics['active_advertisement_performance'];
+    $activeAdvertisements = $analytics['active_advertisements'] ?? collect();
+    $activeAdvertisementPerformances = $analytics['active_advertisement_performances'] ?? collect();
 @endphp
 
 <div>
     <x-ui.page-heading title="Dashboard" description="Ringkasan operasional Arifa Management.">
         <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <label for="dashboard-platform" class="text-xs font-medium text-slate-500">Platform</label>
+            <x-ui.select id="dashboard-platform" wire:model.live="platformFilter" aria-label="Filter platform dashboard">
+                <option value="">Semua Platform</option>
+                <option value="shopee">Shopee</option>
+                <option value="tiktok">TikTok</option>
+            </x-ui.select>
             <label for="dashboard-period" class="text-xs font-medium text-slate-500">Periode</label>
             <x-ui.select id="dashboard-period" wire:model.live="period" aria-label="Filter periode dashboard">
                 <option value="today">Hari Ini</option>
@@ -244,7 +250,7 @@
                     <h2 class="text-sm font-semibold text-slate-900">Penjualan Terbaru</h2>
                     <p class="mt-1 text-xs text-slate-500">Maksimal 5 penjualan pada periode aktif.</p>
                 </div>
-                <a href="{{ route('sales.index') }}" class="text-xs font-medium text-emerald-700 hover:text-emerald-800">Lihat Semua</a>
+                <a href="{{ $platformFilter === '' ? route('sales.index') : route('sales.platform', ['platform' => $platformFilter]) }}" class="text-xs font-medium text-emerald-700 hover:text-emerald-800">Lihat Semua</a>
             </div>
             @if ($analytics['recent_sales']->isEmpty())
                 <x-ui.empty-state title="Belum ada penjualan" description="Tidak ada penjualan pada periode yang dipilih." />
@@ -253,6 +259,7 @@
                     <thead class="bg-stone-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
                         <tr>
                             <th class="px-4 py-3 text-center">No</th>
+                            <th class="px-4 py-3">Platform</th>
                             <th class="px-4 py-3">Tanggal</th>
                             <th class="px-4 py-3">Nama Pemesan</th>
                             <th class="px-4 py-3">Kode Barang</th>
@@ -265,6 +272,7 @@
                         @foreach ($analytics['recent_sales'] as $sale)
                             <tr wire:key="dashboard-sale-{{ $sale->id }}">
                                 <td class="px-4 py-3 text-center text-slate-500">{{ $loop->iteration }}</td>
+                                <td class="px-4 py-3 text-slate-600">{{ $sale->platform->label() }}</td>
                                 <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ $sale->order_date->format('d/m/Y') }}</td>
                                 <td class="px-4 py-3 font-medium text-slate-800">{{ $sale->customer_name }}</td>
                                 <td class="px-4 py-3 text-slate-600">{{ $sale->product_code }}</td>
@@ -284,23 +292,25 @@
                     <h2 class="text-sm font-semibold text-slate-900">Iklan Berjalan</h2>
                     <p class="mt-1 text-xs text-slate-500">Tracking sejak tanggal mulai hingga hari ini · filter Lunas.</p>
                 </div>
-                <a href="{{ route('advertisements.index') }}" class="text-xs font-medium text-emerald-700 hover:text-emerald-800">Lihat Iklan</a>
+                <a href="{{ $platformFilter === '' ? route('advertisements.index') : route('advertisements.platform', ['platform' => $platformFilter]) }}" class="text-xs font-medium text-emerald-700 hover:text-emerald-800">Lihat Iklan</a>
             </div>
-            @if (! $activeAdvertisement)
+            @if ($activeAdvertisements->isEmpty())
                 <x-ui.empty-state title="Tidak ada iklan berjalan" description="Buat iklan baru untuk melihat tracking performanya." />
             @else
                 <div class="mt-5 space-y-4">
-                    <div>
-                        <p class="text-base font-semibold text-slate-900">{{ $activeAdvertisement->displayName() }}</p>
-                        <p class="mt-1 text-xs text-slate-500">Mulai {{ $activeAdvertisement->start_date->format('d/m/Y') }} · {{ $activeAdvertisement->durationDays() }} hari berjalan</p>
-                    </div>
-                    <div class="grid gap-3 text-sm sm:grid-cols-2">
-                        <div><p class="text-xs text-slate-500">Biaya Iklan</p><p class="mt-1 font-semibold text-slate-800"><x-ui.money-display :amount="$activeAdvertisement->cost" /></p></div>
-                        <div><p class="text-xs text-slate-500">Total Pesanan Lunas</p><p class="mt-1 font-semibold text-slate-800">{{ number_format($activePerformance['total_orders'], 0, ',', '.') }}</p></div>
-                        <div><p class="text-xs text-slate-500">Penjualan</p><p class="mt-1 font-semibold text-slate-800"><x-ui.money-display :amount="$activePerformance['total_sales_amount']" /></p></div>
-                        <div><p class="text-xs text-slate-500">Estimasi Keuntungan</p><p class="mt-1 font-semibold {{ $activePerformance['profit_sign'] < 0 ? 'text-red-700' : ($activePerformance['profit_sign'] > 0 ? 'text-emerald-700' : 'text-slate-500') }}"><x-ui.money-display :amount="$activePerformance['estimated_profit']" /></p></div>
-                        <div><p class="text-xs text-slate-500">Keuntungan Setelah Iklan</p><p class="mt-1 font-semibold {{ $activePerformance['profit_after_advertising_sign'] < 0 ? 'text-red-700' : ($activePerformance['profit_after_advertising_sign'] > 0 ? 'text-emerald-700' : 'text-slate-500') }}"><x-ui.money-display :amount="$activePerformance['estimated_profit_after_advertising']" /></p></div>
-                    </div>
+                    @foreach ($activeAdvertisements as $advertisement)
+                        @php($performance = $activeAdvertisementPerformances->get($advertisement->id))
+                        <div class="border-b border-stone-100 pb-4 last:border-0 last:pb-0">
+                            <p class="text-base font-semibold text-slate-900">{{ $advertisement->displayName() }}</p>
+                            <p class="mt-1 text-xs text-slate-500">{{ $advertisement->platform->label() }} · Mulai {{ $advertisement->start_date->format('d/m/Y') }} · {{ $advertisement->durationDays() }} hari berjalan</p>
+                            <div class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                                <div><p class="text-xs text-slate-500">Biaya Iklan</p><p class="mt-1 font-semibold text-slate-800"><x-ui.money-display :amount="$advertisement->cost" /></p></div>
+                                <div><p class="text-xs text-slate-500">Total Pesanan Lunas</p><p class="mt-1 font-semibold text-slate-800">{{ number_format($performance['total_orders'], 0, ',', '.') }}</p></div>
+                                <div><p class="text-xs text-slate-500">Penjualan</p><p class="mt-1 font-semibold text-slate-800"><x-ui.money-display :amount="$performance['total_sales_amount']" /></p></div>
+                                <div><p class="text-xs text-slate-500">Keuntungan Setelah Iklan</p><p class="mt-1 font-semibold text-slate-800"><x-ui.money-display :amount="$performance['estimated_profit_after_advertising']" /></p></div>
+                            </div>
+                        </div>
+                    @endforeach
                 </div>
             @endif
         </x-ui.card>

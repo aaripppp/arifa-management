@@ -21,7 +21,13 @@ Route::middleware(['auth', 'active'])->group(function (): void {
     Route::get('/dashboard', Dashboard::class)->name('dashboard');
 
     Route::get('/penjualan', SalesManagement::class)->name('sales.index');
+    Route::get('/penjualan/{platform}', SalesManagement::class)
+        ->where('platform', 'shopee|tiktok')
+        ->name('sales.platform');
     Route::get('/iklan', AdvertisingManagement::class)->name('advertisements.index');
+    Route::get('/iklan/{platform}', AdvertisingManagement::class)
+        ->where('platform', 'shopee|tiktok')
+        ->name('advertisements.platform');
     Route::get('/pengaturan', SettingsManagement::class)->name('settings.index');
 
     Route::post('/logout', LogoutController::class)->name('logout');

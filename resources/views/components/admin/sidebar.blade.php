@@ -30,22 +30,42 @@
             </a>
 
             @foreach ([
-                ['label' => 'Penjualan', 'icon' => 'shopping-bag', 'route' => 'sales.index'],
-                ['label' => 'Iklan', 'icon' => 'megaphone', 'route' => 'advertisements.index'],
-                ['label' => 'Pengaturan', 'icon' => 'settings', 'route' => 'settings.index'],
-            ] as $item)
-                @if (isset($item['route']))
-                    <a href="{{ route($item['route']) }}" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition" :class="'{{ request()->routeIs($item['route']) ? 'bg-emerald-50 text-emerald-800' : 'text-slate-600 hover:bg-stone-100 hover:text-slate-900' }}'" x-on:click="mobileSidebarOpen = false">
-                        <x-ui.icon :name="$item['icon']" class="h-5 w-5 shrink-0" />
-                        <span x-show="! sidebarCollapsed" x-transition>{{ $item['label'] }}</span>
-                    </a>
-                @else
-                    <span class="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-400" title="Segera tersedia">
-                        <x-ui.icon :name="$item['icon']" class="h-5 w-5 shrink-0" />
-                        <span x-show="! sidebarCollapsed" x-transition>{{ $item['label'] }}</span>
-                    </span>
-                @endif
+                [
+                    'label' => 'SHOPEE',
+                    'items' => [
+                        ['label' => 'Penjualan Shopee', 'icon' => 'shopping-bag', 'route' => 'sales.platform', 'platform' => 'shopee'],
+                        ['label' => 'Iklan Shopee', 'icon' => 'megaphone', 'route' => 'advertisements.platform', 'platform' => 'shopee'],
+                    ],
+                ],
+                [
+                    'label' => 'TIKTOK',
+                    'items' => [
+                        ['label' => 'Penjualan TikTok', 'icon' => 'shopping-bag', 'route' => 'sales.platform', 'platform' => 'tiktok'],
+                        ['label' => 'Iklan TikTok', 'icon' => 'megaphone', 'route' => 'advertisements.platform', 'platform' => 'tiktok'],
+                    ],
+                ],
+            ] as $group)
+                <li class="pt-4 first:pt-0">
+                    <p x-show="! sidebarCollapsed" x-transition class="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[.16em] text-slate-400">{{ $group['label'] }}</p>
+                    @foreach ($group['items'] as $item)
+                        @php
+                            $isActive = request()->routeIs($item['route'])
+                                && request()->route('platform') === $item['platform'];
+                        @endphp
+                        <a href="{{ route($item['route'], ['platform' => $item['platform']]) }}" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition" :class="'{{ $isActive ? 'bg-emerald-50 text-emerald-800' : 'text-slate-600 hover:bg-stone-100 hover:text-slate-900' }}'" x-on:click="mobileSidebarOpen = false">
+                            <x-ui.icon :name="$item['icon']" class="h-5 w-5 shrink-0" />
+                            <span x-show="! sidebarCollapsed" x-transition>{{ $item['label'] }}</span>
+                        </a>
+                    @endforeach
+                </li>
             @endforeach
+
+            <li class="pt-4">
+                <a href="{{ route('settings.index') }}" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition" :class="'{{ request()->routeIs('settings.index') ? 'bg-emerald-50 text-emerald-800' : 'text-slate-600 hover:bg-stone-100 hover:text-slate-900' }}'" x-on:click="mobileSidebarOpen = false">
+                    <x-ui.icon name="settings" class="h-5 w-5 shrink-0" />
+                    <span x-show="! sidebarCollapsed" x-transition>Pengaturan</span>
+                </a>
+            </li>
         </nav>
 
         <div class="border-t border-stone-200 p-3">

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Sales;
 
+use App\Livewire\Concerns\HasMarketplacePlatform;
 use App\Models\Sale;
 use App\SaleStatus;
 use Barryvdh\DomPDF\Facade\Pdf;
@@ -16,6 +17,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class SalesManagement extends Component
 {
+    use HasMarketplacePlatform;
     use WithPagination;
 
     public string $searchName = '';
@@ -54,8 +56,14 @@ class SalesManagement extends Component
 
     public string $fundsDate = '';
 
+    public function mount(?string $platform = null): void
+    {
+        $this->initializeMarketplacePlatform($platform);
+    }
+
     public function render(): View
     {
+        $platform = $this->marketplacePlatform();
         $salesQuery = $this->filteredSalesQuery();
         $summary = (clone $salesQuery)
             ->selectRaw(
@@ -74,13 +82,15 @@ class SalesManagement extends Component
                 ->paginate($this->perPage),
             'summary' => $summary,
             'statuses' => SaleStatus::cases(),
-        ])->layout('components.layouts.app', ['title' => 'Penjualan']);
+            'platformLabel' => $platform->label(),
+        ])->layout('components.layouts.app', ['title' => 'Penjualan '.$platform->label()]);
     }
 
     public function exportPdf(): Response
     {
         $this->authorizeActiveUser();
         $this->validateExportFilters();
+        $platform = $this->marketplacePlatform();
 
         $salesQuery = $this->filteredSalesQuery();
         $sales = (clone $salesQuery)
@@ -101,12 +111,15 @@ class SalesManagement extends Component
             )
             ->first();
 
-        $filename = 'laporan-penjualan-arifa-'.CarbonImmutable::now('Asia/Jakarta')->format('Y-m-d').'.pdf';
+        $filename = $platform->value === 'tiktok'
+            ? 'laporan-penjualan-'.$platform->value.'-'.CarbonImmutable::now('Asia/Jakarta')->format('Y-m-d').'.pdf'
+            : 'laporan-penjualan-arifa-'.CarbonImmutable::now('Asia/Jakarta')->format('Y-m-d').'.pdf';
 
         $pdf = Pdf::loadView('reports.sales-pdf', [
             'sales' => $sales,
             'summary' => $summary,
             'periodLabel' => $this->exportPeriodLabel(),
+            'platformLabel' => $platform->label(),
         ])->setPaper('a4', 'landscape');
 
         return response()->streamDownload(
@@ -129,7 +142,7 @@ class SalesManagement extends Component
     {
         $this->authorizeActiveUser();
 
-        $sale = Sale::findOrFail($saleId);
+        $sale = $this->findSaleOrFail($saleId);
         $this->editingSaleId = $sale->id;
         $this->orderDate = $sale->order_date->format('Y-m-d');
         $this->customerName = $sale->customer_name;
@@ -154,6 +167,7 @@ class SalesManagement extends Component
 
         $validated = $this->validate($this->saleFormRules(), $this->validationMessages());
         $attributes = [
+            'platform' => $this->marketplacePlatform()->value,
             'order_date' => $validated['orderDate'],
             'customer_name' => $validated['customerName'],
             'product_code' => $validated['productCode'],
@@ -166,7 +180,7 @@ class SalesManagement extends Component
         ];
 
         if ($this->editingSaleId) {
-            Sale::findOrFail($this->editingSaleId)->update($attributes);
+            $this->findSaleOrFail($this->editingSaleId)->update($attributes);
             $message = 'Penjualan berhasil diperbarui.';
         } else {
             Sale::create($attributes);
@@ -183,7 +197,7 @@ class SalesManagement extends Component
     {
         $this->authorizeActiveUser();
 
-        Sale::findOrFail($saleId)->delete();
+        $this->findSaleOrFail($saleId)->delete();
 
         $totalRecords = $this->filteredSalesQuery()->count();
 
@@ -200,7 +214,7 @@ class SalesManagement extends Component
     {
         $this->authorizeActiveUser();
 
-        $sale = Sale::findOrFail($saleId);
+        $sale = $this->findSaleOrFail($saleId);
 
         if ($sale->status === SaleStatus::Cancelled || $sale->status === SaleStatus::Paid) {
             $this->dispatch('toast', type: 'warning', title: 'Status tidak dapat diubah', message: 'Koreksi status Lunas atau Cancel melalui form edit.');
@@ -229,7 +243,7 @@ class SalesManagement extends Component
     {
         $this->authorizeActiveUser();
 
-        $sale = Sale::findOrFail($saleId);
+        $sale = $this->findSaleOrFail($saleId);
 
         if ($sale->status === SaleStatus::Cancelled) {
             return;
@@ -245,7 +259,7 @@ class SalesManagement extends Component
     {
         $this->authorizeActiveUser();
 
-        $sale = Sale::findOrFail($this->fundsSaleId);
+        $sale = $this->findSaleOrFail($this->fundsSaleId);
         $this->validate([
             'fundsDate' => [
                 'required',
@@ -281,7 +295,7 @@ class SalesManagement extends Component
     {
         $this->authorizeActiveUser();
 
-        $sale = Sale::findOrFail($saleId);
+        $sale = $this->findSaleOrFail($saleId);
 
         if ($sale->status !== SaleStatus::Paid) {
             return;
@@ -299,7 +313,7 @@ class SalesManagement extends Component
     {
         $this->authorizeActiveUser();
 
-        $sale = Sale::findOrFail($saleId);
+        $sale = $this->findSaleOrFail($saleId);
 
         if ($sale->status === SaleStatus::Paid) {
             $this->dispatch('toast', type: 'warning', title: 'Status tidak dapat diubah', message: 'Koreksi status Lunas terlebih dahulu.');
@@ -336,6 +350,7 @@ class SalesManagement extends Component
     private function filteredSalesQuery(): Builder
     {
         return Sale::query()
+            ->where('platform', $this->marketplacePlatform()->value)
             ->when($this->searchName !== '', function (Builder $query): void {
                 $query->where('customer_name', 'like', '%'.$this->searchName.'%');
             })
@@ -458,6 +473,14 @@ class SalesManagement extends Component
         $this->status = SaleStatus::Pending->value;
         $this->fundsReceivedDate = null;
         $this->notes = '';
+    }
+
+    private function findSaleOrFail(int $saleId): Sale
+    {
+        return Sale::query()
+            ->whereKey($saleId)
+            ->where('platform', $this->marketplacePlatform()->value)
+            ->firstOrFail();
     }
 
     private function authorizeActiveUser(): void

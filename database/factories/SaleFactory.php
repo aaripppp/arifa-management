@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\MarketplacePlatform;
 use App\Models\Sale;
 use App\SaleStatus;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -19,6 +20,7 @@ class SaleFactory extends Factory
     public function definition(): array
     {
         return [
+            'platform' => MarketplacePlatform::Shopee->value,
             'order_date' => fake()->dateTimeBetween('-30 days', 'today')->format('Y-m-d'),
             'customer_name' => fake()->name(),
             'product_code' => 'SKU-'.fake()->unique()->numerify('####'),

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Advertising;
 
+use App\Livewire\Concerns\HasMarketplacePlatform;
 use App\Models\Advertisement;
 use App\SaleStatus;
 use App\Services\AdvertisingPerformanceCalculator;
@@ -15,6 +16,7 @@ use Livewire\WithPagination;
 
 class AdvertisingManagement extends Component
 {
+    use HasMarketplacePlatform;
     use WithPagination;
 
     public string $searchName = '';
@@ -47,8 +49,14 @@ class AdvertisingManagement extends Component
 
     public string $finishCost = '0';
 
+    public function mount(?string $platform = null): void
+    {
+        $this->initializeMarketplacePlatform($platform);
+    }
+
     public function render(AdvertisingPerformanceCalculator $performanceCalculator): View
     {
+        $platform = $this->marketplacePlatform();
         $advertisements = $this->filteredAdvertisementsQuery()
             ->orderByDesc('start_date')
             ->orderByDesc('id')
@@ -68,7 +76,7 @@ class AdvertisingManagement extends Component
                 SaleStatus::cases(),
                 fn (SaleStatus $status): bool => $status !== SaleStatus::Cancelled,
             )),
-        ])->layout('components.layouts.app', ['title' => 'Iklan']);
+        ])->layout('components.layouts.app', ['title' => 'Iklan '.$platform->label()]);
     }
 
     public function openCreateModal(): void
@@ -82,7 +90,7 @@ class AdvertisingManagement extends Component
     {
         $this->authorizeActiveUser();
 
-        $advertisement = Advertisement::findOrFail($advertisementId);
+        $advertisement = $this->findAdvertisementOrFail($advertisementId);
         $this->editingAdvertisementId = $advertisement->id;
         $this->editingFinishedAdvertisement = ! $advertisement->isRunning();
         $this->advertisementName = $advertisement->name;
@@ -98,7 +106,7 @@ class AdvertisingManagement extends Component
         $this->authorizeActiveUser();
 
         $existingAdvertisement = $this->editingAdvertisementId
-            ? Advertisement::findOrFail($this->editingAdvertisementId)
+            ? $this->findAdvertisementOrFail($this->editingAdvertisementId)
             : null;
 
         if ($existingAdvertisement?->end_date !== null && blank($this->advertisementEndDate)) {
@@ -111,6 +119,7 @@ class AdvertisingManagement extends Component
 
         $validated = $this->validate($this->advertisementFormRules(), $this->validationMessages());
         $attributes = [
+            'platform' => $this->marketplacePlatform()->value,
             'name' => $validated['advertisementName'] ?: null,
             'start_date' => $validated['advertisementStartDate'],
             'end_date' => $validated['advertisementEndDate'] ?? null,
@@ -157,7 +166,7 @@ class AdvertisingManagement extends Component
     {
         $this->authorizeActiveUser();
 
-        $advertisement = Advertisement::findOrFail($advertisementId);
+        $advertisement = $this->findAdvertisementOrFail($advertisementId);
 
         if (! $advertisement->isRunning()) {
             return;
@@ -174,7 +183,7 @@ class AdvertisingManagement extends Component
     {
         $this->authorizeActiveUser();
 
-        $advertisement = Advertisement::findOrFail($this->finishingAdvertisementId);
+        $advertisement = $this->findAdvertisementOrFail($this->finishingAdvertisementId);
         $validated = $this->validate([
             'finishDate' => [
                 'required',
@@ -236,7 +245,7 @@ class AdvertisingManagement extends Component
     {
         $this->authorizeActiveUser();
 
-        Advertisement::findOrFail($advertisementId)->delete();
+        $this->findAdvertisementOrFail($advertisementId)->delete();
 
         $currentPage = $this->getPage();
         $totalRecords = $this->filteredAdvertisementsQuery()->count();
@@ -274,7 +283,8 @@ class AdvertisingManagement extends Component
 
     private function filteredAdvertisementsQuery(): Builder
     {
-        $query = Advertisement::query();
+        $query = Advertisement::query()
+            ->where('platform', $this->marketplacePlatform()->value);
 
         if ($this->hasInvalidFilterDateRange()) {
             return $query->whereKey(-1);
@@ -382,6 +392,7 @@ class AdvertisingManagement extends Component
     private function lockAdvertisementPeriods(): void
     {
         Advertisement::query()
+            ->where('platform', $this->marketplacePlatform()->value)
             ->select(['id', 'start_date', 'end_date'])
             ->lockForUpdate()
             ->get();
@@ -390,6 +401,7 @@ class AdvertisingManagement extends Component
     private function periodsOverlap(string $startDate, ?string $endDate, ?int $excludedId = null): bool
     {
         return Advertisement::query()
+            ->where('platform', $this->marketplacePlatform()->value)
             ->when($excludedId !== null, function (Builder $query) use ($excludedId): void {
                 $query->where('id', '!=', $excludedId);
             })
@@ -404,5 +416,13 @@ class AdvertisingManagement extends Component
     private function authorizeActiveUser(): void
     {
         abort_unless(Auth::check() && Auth::user()?->is_active, 403);
+    }
+
+    private function findAdvertisementOrFail(int $advertisementId): Advertisement
+    {
+        return Advertisement::query()
+            ->whereKey($advertisementId)
+            ->where('platform', $this->marketplacePlatform()->value)
+            ->firstOrFail();
     }
 }

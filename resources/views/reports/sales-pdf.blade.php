@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <title>Laporan Penjualan Arifa</title>
+    <title>Laporan Penjualan Arifa - {{ $platformLabel ?? 'Shopee' }}</title>
     <style>
         @page {
             margin: 24px 24px 34px;
@@ -171,6 +171,7 @@
     <div class="header">
         <h1>ARIFA COLLECTION</h1>
         <h2>LAPORAN PENJUALAN</h2>
+        <div class="period">Platform: <strong>{{ $platformLabel ?? 'Shopee' }}</strong></div>
         <div class="period">Periode: {{ $periodLabel }}</div>
     </div>
 

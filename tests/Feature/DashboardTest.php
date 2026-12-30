@@ -17,6 +17,13 @@ class DashboardTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->travelTo(CarbonImmutable::create(2026, 12, 31, 12, 0, 0, 'Asia/Jakarta'));
+    }
+
     public function test_guest_and_inactive_users_cannot_access_dashboard(): void
     {
         $this->get(route('dashboard'))->assertRedirect(route('login'));
@@ -53,7 +60,7 @@ class DashboardTest extends TestCase
             'estimated_profit' => '500000.00',
         ]);
         Sale::factory()->paid()->create([
-            'order_date' => today()->subMonth()->endOfMonth()->toDateString(),
+            'order_date' => today()->startOfMonth()->subMonth()->endOfMonth()->toDateString(),
             'funds_received_date' => today()->toDateString(),
             'sale_amount' => '500000.00',
             'estimated_profit' => '100000.00',
@@ -63,7 +70,7 @@ class DashboardTest extends TestCase
             'cost' => '40000.00',
         ]);
         Advertisement::factory()->create([
-            'start_date' => today()->subMonth()->startOfMonth()->toDateString(),
+            'start_date' => today()->startOfMonth()->subMonth()->startOfMonth()->toDateString(),
             'cost' => '90000.00',
         ]);
 
@@ -101,6 +108,43 @@ class DashboardTest extends TestCase
             ->set('customEndDate', today()->toDateString())
             ->assertSee('Included Customer')
             ->assertDontSee('Excluded Customer');
+    }
+
+    public function test_last_month_period_uses_november_for_december_31(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        Livewire::test(Dashboard::class)
+            ->set('period', 'last_month')
+            ->assertSet('customStartDate', '2026-11-01')
+            ->assertSet('customEndDate', '2026-11-30');
+    }
+
+    public function test_last_month_period_handles_february_in_leap_and_non_leap_years(): void
+    {
+        $this->travelTo(CarbonImmutable::create(2024, 3, 31, 12, 0, 0, 'Asia/Jakarta'));
+
+        Livewire::test(Dashboard::class)
+            ->set('period', 'last_month')
+            ->assertSet('customStartDate', '2024-02-01')
+            ->assertSet('customEndDate', '2024-02-29');
+
+        $this->travelTo(CarbonImmutable::create(2023, 3, 31, 12, 0, 0, 'Asia/Jakarta'));
+
+        Livewire::test(Dashboard::class)
+            ->set('period', 'last_month')
+            ->assertSet('customStartDate', '2023-02-01')
+            ->assertSet('customEndDate', '2023-02-28');
+    }
+
+    public function test_last_month_period_crosses_year_boundary_from_january_31(): void
+    {
+        $this->travelTo(CarbonImmutable::create(2027, 1, 31, 12, 0, 0, 'Asia/Jakarta'));
+
+        Livewire::test(Dashboard::class)
+            ->set('period', 'last_month')
+            ->assertSet('customStartDate', '2026-12-01')
+            ->assertSet('customEndDate', '2026-12-31');
     }
 
     public function test_dashboard_period_filter_syncs_presets_manual_dates_and_reset(): void

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\MarketplacePlatform;
 use App\SaleStatus;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
@@ -15,6 +16,7 @@ use Illuminate\Validation\Rule;
 
 #[Fillable([
     'order_date',
+    'platform',
     'customer_name',
     'product_code',
     'quantity',
@@ -101,6 +103,7 @@ class Sale extends Model
     {
         return [
             'order_date' => 'date',
+            'platform' => MarketplacePlatform::class,
             'funds_received_date' => 'date',
             'quantity' => 'integer',
             'sale_amount' => 'decimal:2',

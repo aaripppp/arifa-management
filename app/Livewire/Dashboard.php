@@ -2,6 +2,7 @@
 
 namespace App\Livewire;
 
+use App\MarketplacePlatform;
 use App\Services\DashboardAnalyticsService;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -10,6 +11,8 @@ use Livewire\Component;
 class Dashboard extends Component
 {
     public string $period = 'this_month';
+
+    public string $platformFilter = '';
 
     public ?string $customStartDate = null;
 
@@ -25,7 +28,7 @@ class Dashboard extends Component
         [$startDate, $endDate] = $this->periodRange();
 
         return view('livewire.dashboard', [
-            'analytics' => $analytics->build($startDate, $endDate),
+            'analytics' => $analytics->build($startDate, $endDate, $this->selectedPlatform()),
             'periodStartDate' => $startDate,
             'periodEndDate' => $endDate,
             'periodLabel' => $this->periodLabel($startDate, $endDate),
@@ -56,7 +59,14 @@ class Dashboard extends Component
     public function resetPeriodFilter(): void
     {
         $this->period = 'this_month';
+        $this->platformFilter = '';
         $this->setDatesForPeriod();
+        $this->resetValidation();
+    }
+
+    public function updatedPlatformFilter(): void
+    {
+        $this->selectedPlatform();
         $this->resetValidation();
     }
 
@@ -89,10 +99,7 @@ class Dashboard extends Component
                 $today->subDays(6)->toDateString(),
                 $today->toDateString(),
             ],
-            'last_month' => [
-                $today->subMonth()->startOfMonth()->toDateString(),
-                $today->subMonth()->endOfMonth()->toDateString(),
-            ],
+            'last_month' => $this->lastMonthRange($today),
             default => [
                 $today->startOfMonth()->toDateString(),
                 $today->toDateString(),
@@ -122,6 +129,32 @@ class Dashboard extends Component
         }
 
         return [$this->customStartDate, $this->customEndDate];
+    }
+
+    /**
+     * @return array{0: string, 1: string}
+     */
+    private function lastMonthRange(CarbonImmutable $today): array
+    {
+        $lastMonth = $today->startOfMonth()->subMonth();
+
+        return [
+            $lastMonth->startOfMonth()->toDateString(),
+            $lastMonth->endOfMonth()->toDateString(),
+        ];
+    }
+
+    private function selectedPlatform(): ?MarketplacePlatform
+    {
+        if ($this->platformFilter === '') {
+            return null;
+        }
+
+        $platform = MarketplacePlatform::tryFrom($this->platformFilter);
+
+        abort_unless($platform !== null, 422);
+
+        return $platform;
     }
 
     private function periodLabel(string $startDate, string $endDate): string

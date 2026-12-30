@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\MarketplacePlatform;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Database\Factories\AdvertisementFactory;
@@ -12,7 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
 
-#[Fillable(['name', 'start_date', 'end_date', 'cost'])]
+#[Fillable(['name', 'platform', 'start_date', 'end_date', 'cost'])]
 class Advertisement extends Model
 {
     /** @use HasFactory<AdvertisementFactory> */
@@ -59,7 +60,7 @@ class Advertisement extends Model
 
     public function displayName(): string
     {
-        return $this->name ?: 'Iklan Shopee';
+        return $this->name ?: 'Iklan '.$this->platform->label();
     }
 
     public function isRunning(): bool
@@ -97,6 +98,7 @@ class Advertisement extends Model
     {
         return [
             'start_date' => 'date',
+            'platform' => MarketplacePlatform::class,
             'end_date' => 'date',
             'cost' => 'decimal:2',
         ];

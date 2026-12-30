@@ -38,7 +38,8 @@ class AdvertisingPerformanceCalculator
         $filteredAdvertisementIds = (clone $advertisements)->reorder()->select('advertisements.id');
         $sales = Sale::query()
             ->join('advertisements', function (JoinClause $join) use ($today): void {
-                $join->whereColumn('sales.order_date', '>=', 'advertisements.start_date')
+                $join->whereColumn('sales.platform', 'advertisements.platform')
+                    ->whereColumn('sales.order_date', '>=', 'advertisements.start_date')
                     ->whereRaw('sales.order_date <= COALESCE(advertisements.end_date, ?)', [$today]);
             })
             ->whereIn('advertisements.id', $filteredAdvertisementIds)
@@ -92,7 +93,8 @@ class AdvertisingPerformanceCalculator
         $rows = Advertisement::query()
             ->whereKey($advertisements->pluck('id')->all())
             ->leftJoin('sales', function (JoinClause $join) use ($salesStatus, $today): void {
-                $join->whereColumn('sales.order_date', '>=', 'advertisements.start_date')
+                $join->whereColumn('sales.platform', 'advertisements.platform')
+                    ->whereColumn('sales.order_date', '>=', 'advertisements.start_date')
                     ->whereRaw('sales.order_date <= COALESCE(advertisements.end_date, ?)', [$today])
                     ->where('sales.status', '!=', SaleStatus::Cancelled->value);
 
