@@ -36,6 +36,23 @@ class AuthenticationTest extends TestCase
         $this->get(route('dashboard'))->assertOk()->assertSee($user->name);
     }
 
+    public function test_user_without_email_can_login_with_username_and_password(): void
+    {
+        $user = User::factory()->create([
+            'username' => 'arifa.noemail',
+            'email' => null,
+            'password' => 'password-rahasia',
+        ]);
+
+        Livewire::test(Login::class)
+            ->set('username', $user->username)
+            ->set('password', 'password-rahasia')
+            ->call('authenticate')
+            ->assertRedirectToRoute('dashboard');
+
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_invalid_credentials_show_indonesian_error(): void
     {
         User::factory()->create(['username' => 'arifa.admin']);

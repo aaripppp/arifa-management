@@ -21,7 +21,7 @@ class SettingsManagement extends Component
 
     public string $profileUsername = '';
 
-    public string $profileEmail = '';
+    public ?string $profileEmail = null;
 
     public string $currentPassword = '';
 
@@ -41,7 +41,7 @@ class SettingsManagement extends Component
 
     public string $accountUsername = '';
 
-    public string $accountEmail = '';
+    public ?string $accountEmail = null;
 
     public bool $accountIsActive = true;
 
@@ -87,7 +87,7 @@ class SettingsManagement extends Component
                 Rule::unique('users', 'username')->ignore($user),
             ],
             'profileEmail' => [
-                'required',
+                'nullable',
                 'email',
                 'max:255',
                 Rule::unique('users', 'email')->ignore($user),
@@ -97,7 +97,7 @@ class SettingsManagement extends Component
         $user->update([
             'name' => $validated['profileName'],
             'username' => $validated['profileUsername'],
-            'email' => $validated['profileEmail'],
+            'email' => $validated['profileEmail'] ?: null,
         ]);
         $this->loadProfile();
         $this->dispatch('toast', type: 'success', title: 'Berhasil', message: 'Profil berhasil diperbarui.');
@@ -171,7 +171,7 @@ class SettingsManagement extends Component
                 Rule::unique('users', 'username')->ignore($this->editingAccountId),
             ],
             'accountEmail' => [
-                'required',
+                'nullable',
                 'email',
                 'max:255',
                 Rule::unique('users', 'email')->ignore($this->editingAccountId),
@@ -187,7 +187,7 @@ class SettingsManagement extends Component
         $attributes = [
             'name' => $validated['accountName'],
             'username' => $validated['accountUsername'],
-            'email' => $validated['accountEmail'],
+            'email' => $validated['accountEmail'] ?: null,
         ];
 
         if ($this->editingAccountId === null) {
@@ -408,7 +408,6 @@ class SettingsManagement extends Component
             'profileUsername.required' => 'Username wajib diisi.',
             'profileUsername.regex' => 'Username hanya boleh berisi huruf kecil, angka, titik, garis bawah, atau tanda hubung.',
             'profileUsername.unique' => 'Username tersebut sudah digunakan.',
-            'profileEmail.required' => 'Email wajib diisi.',
             'profileEmail.email' => 'Email tidak valid.',
             'profileEmail.unique' => 'Email tersebut sudah digunakan.',
         ];
@@ -424,7 +423,6 @@ class SettingsManagement extends Component
             'accountUsername.required' => 'Username wajib diisi.',
             'accountUsername.regex' => 'Username hanya boleh berisi huruf kecil, angka, titik, garis bawah, atau tanda hubung.',
             'accountUsername.unique' => 'Username tersebut sudah digunakan.',
-            'accountEmail.required' => 'Email wajib diisi.',
             'accountEmail.email' => 'Email tidak valid.',
             'accountEmail.unique' => 'Email tersebut sudah digunakan.',
             'accountPassword.required' => 'Password wajib diisi.',

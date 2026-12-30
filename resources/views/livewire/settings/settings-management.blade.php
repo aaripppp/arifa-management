@@ -28,7 +28,7 @@
             <form wire:submit="saveProfile" class="space-y-4">
                 <x-ui.input id="profile-name" label="Nama" wire:model="profileName" error="profileName" required />
                 <x-ui.input id="profile-username" label="Username" wire:model="profileUsername" error="profileUsername" required />
-                <x-ui.input id="profile-email" label="Email" type="email" wire:model="profileEmail" error="profileEmail" required />
+                <x-ui.input id="profile-email" label="Email" type="email" wire:model="profileEmail" error="profileEmail" />
                 <div class="flex justify-end">
                     <x-ui.button type="submit" wire:loading.attr="disabled" wire:target="saveProfile">
                         <span wire:loading.remove wire:target="saveProfile">Simpan Profil</span>
@@ -118,7 +118,7 @@
                             <td class="px-4 py-3 text-center text-slate-500">{{ ($accounts->currentPage() - 1) * $accounts->perPage() + $loop->iteration }}</td>
                             <td class="px-4 py-3 font-medium text-slate-800">{{ $account->name }}</td>
                             <td class="px-4 py-3 text-slate-600">{{ $account->username }}</td>
-                            <td class="px-4 py-3 text-slate-600">{{ $account->email }}</td>
+                            <td class="px-4 py-3 text-slate-600">{{ $account->email ?: '—' }}</td>
                             <td class="px-4 py-3">
                                 <x-ui.status-badge :status="$account->is_active ? 'success' : 'neutral'">{{ $account->is_active ? 'Aktif' : 'Nonaktif' }}</x-ui.status-badge>
                             </td>
@@ -165,7 +165,7 @@
             <div class="grid gap-4 px-5 py-5 sm:grid-cols-2">
                 <x-ui.input id="account-name" label="Nama" wire:model="accountName" error="accountName" required />
                 <x-ui.input id="account-username" label="Username" wire:model="accountUsername" error="accountUsername" required />
-                <div class="sm:col-span-2"><x-ui.input id="account-email" label="Email" type="email" wire:model="accountEmail" error="accountEmail" required /></div>
+                <div class="sm:col-span-2"><x-ui.input id="account-email" label="Email" type="email" wire:model="accountEmail" error="accountEmail" /></div>
                 @if (! $editingAccountId)
                     <div x-data="{ show: false }">
                         <x-ui.input id="account-password" label="Password" x-bind:type="show ? 'text' : 'password'" wire:model="accountPassword" error="accountPassword" required autocomplete="new-password" />

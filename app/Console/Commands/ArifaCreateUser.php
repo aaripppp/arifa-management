@@ -66,10 +66,14 @@ class ArifaCreateUser extends Command
         return $username;
     }
 
-    private function askForEmail(): string
+    private function askForEmail(): ?string
     {
         do {
             $email = trim($this->ask('Email'));
+
+            if ($email === '') {
+                return null;
+            }
 
             if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 $this->error('Email tidak valid.');

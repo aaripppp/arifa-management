@@ -54,6 +54,86 @@ class SettingsManagementTest extends TestCase
             ->set('profileEmail', 'used@example.com')
             ->call('saveProfile')
             ->assertHasErrors(['profileUsername', 'profileEmail']);
+
+        Livewire::test(SettingsManagement::class)
+            ->set('profileEmail', 'not-an-email')
+            ->call('saveProfile')
+            ->assertHasErrors('profileEmail');
+    }
+
+    public function test_multiple_accounts_can_be_created_without_email(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        Livewire::test(SettingsManagement::class)
+            ->set('accountName', 'Akun Tanpa Email 1')
+            ->set('accountUsername', 'tanpa.email.satu')
+            ->set('accountEmail', '')
+            ->set('accountPassword', 'password-satu')
+            ->set('accountPasswordConfirmation', 'password-satu')
+            ->call('saveAccount')
+            ->assertHasNoErrors();
+
+        Livewire::test(SettingsManagement::class)
+            ->set('accountName', 'Akun Tanpa Email 2')
+            ->set('accountUsername', 'tanpa.email.dua')
+            ->set('accountEmail', '')
+            ->set('accountPassword', 'password-dua')
+            ->set('accountPasswordConfirmation', 'password-dua')
+            ->call('saveAccount')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('users', [
+            'username' => 'tanpa.email.satu',
+            'email' => null,
+        ]);
+        $this->assertDatabaseHas('users', [
+            'username' => 'tanpa.email.dua',
+            'email' => null,
+        ]);
+
+        Livewire::test(SettingsManagement::class)
+            ->assertSee('—');
+    }
+
+    public function test_existing_profile_email_can_be_removed(): void
+    {
+        $user = User::factory()->create(['email' => 'existing@example.com']);
+        $this->actingAs($user);
+
+        Livewire::test(SettingsManagement::class)
+            ->set('profileEmail', '')
+            ->call('saveProfile')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'email' => null,
+        ]);
+    }
+
+    public function test_account_email_invalid_and_duplicate_values_are_rejected(): void
+    {
+        $this->actingAs(User::factory()->create());
+        User::factory()->create(['email' => 'duplicate@example.com']);
+
+        Livewire::test(SettingsManagement::class)
+            ->set('accountName', 'Invalid Email')
+            ->set('accountUsername', 'invalid.email')
+            ->set('accountEmail', 'not-an-email')
+            ->set('accountPassword', 'password-baru')
+            ->set('accountPasswordConfirmation', 'password-baru')
+            ->call('saveAccount')
+            ->assertHasErrors('accountEmail');
+
+        Livewire::test(SettingsManagement::class)
+            ->set('accountName', 'Duplicate Email')
+            ->set('accountUsername', 'duplicate.email')
+            ->set('accountEmail', 'duplicate@example.com')
+            ->set('accountPassword', 'password-baru')
+            ->set('accountPasswordConfirmation', 'password-baru')
+            ->call('saveAccount')
+            ->assertHasErrors('accountEmail');
     }
 
     public function test_user_can_change_password_and_wrong_current_password_is_rejected(): void
